@@ -4,6 +4,7 @@ import api from "./axios";
 import type { Brand, Style, Store, Item } from "./Types";
 import ItemMenu from "../components/ItemMenu";
 import EditItemModel from "./EditItemModel";
+import SoldModal from "./SoldModel";
 
 export function useItemActions(
   setItems: Dispatch<SetStateAction<Item[]>>,
@@ -13,17 +14,8 @@ export function useItemActions(
   const [styles, setStyles] = useState<Style[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
-  const [sellMode, setSellMode] = useState(false);
+  const [soldItem, setSoldItem] = useState<Item | null>(null);
 
-  function openEdit(item: Item, sell: boolean) {
-    setSellMode(sell);
-    setEditingItem(item);
-  }
-
-  function closeModal() {
-    setEditingItem(null);
-    setSellMode(false);
-  }
   useEffect(() => {
     async function loadMeta() {
       try {
@@ -72,22 +64,32 @@ export function useItemActions(
       itemId={item.id}
       status={item.status}
       onDelete={remove}
-      onMarkSold={() => openEdit(item, true)}
+      onMarkSold={() => setSoldItem(item)}
       onMarkListed={(id) => setStatus(id, "listed")}
-      onEdit={() => openEdit(item, false)}
+      onEdit={() => setEditingItem(item)}
     />
   );
 
-  const modal = editingItem && (
-    <EditItemModel
-      item={editingItem}
-      brands={brands}
-      styles={styles}
-      stores={stores}
-      sellMode={sellMode}
-      onClose={closeModal}
-      onSave={merge}
-    />
+  const modal = (
+    <>
+      {editingItem && (
+        <EditItemModel
+          item={editingItem}
+          brands={brands}
+          styles={styles}
+          stores={stores}
+          onClose={() => setEditingItem(null)}
+          onSave={merge}
+        />
+      )}
+      {soldItem && (
+        <SoldModal
+          item={soldItem}
+          onClose={() => setSoldItem(null)}
+          onSave={merge}
+        />
+      )}
+    </>
   );
 
   return { menu, modal };

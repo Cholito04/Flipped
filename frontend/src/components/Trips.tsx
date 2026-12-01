@@ -298,7 +298,7 @@ function Trips() {
   ];
   return (
     <div className="w-full min-h-screen px-6 pb-16">
-      <div className="max-w-5xl mx-auto pt-20">
+      <div className="max-w-350  mx-auto pt-20">
         <h1
           className={`lg:text-6xl text-5xl font-extrabold mt-20 relative z-1 ${style.chrome}`}
         >

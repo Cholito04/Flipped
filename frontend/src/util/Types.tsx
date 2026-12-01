@@ -1,3 +1,11 @@
+export const PLATFORMS = [
+  { value: "depop", label: "Depop" },
+  { value: "vinted", label: "Vinted" },
+  { value: "ebay", label: "eBay" },
+] as const;
+
+export type Platform = (typeof PLATFORMS)[number]["value"];
+
 export interface Brand {
   id: number;
   brand: string;
@@ -24,4 +32,5 @@ export interface Item {
   created_at: string;
   sold_at: string | null;
   sell_time_days: number | null;
+  sold_platform: Platform | null;
 }

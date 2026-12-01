@@ -3,7 +3,7 @@ from decimal import Decimal
 from ninja import Schema
 from datetime import datetime
 from ninja import FilterSchema, FilterLookup
-from typing import List, Optional, Annotated
+from typing import List, Optional, Annotated, Literal
 
 
 class ItemIn(Schema):
@@ -30,6 +30,7 @@ class ItemOut(Schema):
     created_at: datetime
     sold_at: Optional[datetime] = None
     sell_time_days: Optional[int] = None
+    sold_platform: Optional[str] = None
 
     @staticmethod
     def resolve_sell_time_days(obj):
@@ -47,6 +48,7 @@ class ItemUpdate(Schema):
     brand_id: Optional[int] = None
     style_id: Optional[int] = None
     store_id: Optional[int] = None
+    sold_platform: Optional[Literal["depop", "vinted", "ebay"]] = None
 
 
 class BulkItemRow(Schema):
@@ -97,7 +99,7 @@ class StatsOut(Schema):
     items_sold: int
     total_items: int
     sell_through_rate: float
-    avg_sell_days: Optional[int] = None
+    avg_sell_days: float | None = None
     avg_profit_per_item: float
     best_brand: Optional[str] = None
     best_brand_avg_profit: Optional[float] = None

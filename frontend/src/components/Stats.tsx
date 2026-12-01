@@ -1,9 +1,9 @@
 import styles from "../styles/cs.module.css";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import api from "../util/axios";
-import StatsCharts from "../util/StatsCharts";
+import StatsCharts, { type StatsPeriod } from "../util/StatsCharts";
 
-interface stats {
+interface StatsData {
   total_invested: number;
   total_revenue: number;
   total_profit: number;
@@ -23,32 +23,56 @@ interface stats {
   best_store_total_sold: number | null;
 }
 
+const PERIOD_OPTIONS: { value: StatsPeriod; label: string }[] = [
+  { value: "week", label: "This week" },
+  { value: "month", label: "This month" },
+  { value: "3months", label: "3 months" },
+  { value: "year", label: "This year" },
+  { value: "all", label: "All time" },
+];
+
 function Stats() {
+  const [stats, setStats] = useState<StatsData | null>(null);
+  const [period, setPeriod] = useState<StatsPeriod>("month");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [stats, setStats] = useState<stats | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchStats() {
+      setLoading(true);
+      setError(null);
+
       try {
-        const { data } = await api.get("/inventory/stats");
-        setStats(data);
+        const { data } = await api.get("/inventory/stats", {
+          params: { period },
+        });
+
+        if (!cancelled) setStats(data);
       } catch (err: any) {
-        setError(
-          err.response?.status === 404
-            ? "Please login again"
-            : "Failed to load stats",
-        );
-        console.error(err);
+        if (!cancelled) {
+          setError(
+            err.response?.status === 401 || err.response?.status === 404
+              ? "Please log in again."
+              : "Failed to load stats. Please try again.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
-    fetchStats();
-  }, []);
 
-  const cardClass =
-    "flex flex-col text-center gap-2 bg-card border border-border rounded-2xl p-6";
-  const labelClass =
-    "text-green-primary text-xs font-semibold uppercase tracking-widest";
-  const valueClass = "text-text-primary text-4xl font-black";
+    fetchStats();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [period]);
+
+  const periodLabel =
+    PERIOD_OPTIONS.find((option) => option.value === period)?.label ??
+    "This month";
 
   const sectionHeader = (title: string) => (
     <div className="flex items-center gap-4 mb-4 mt-8">
@@ -64,138 +88,189 @@ function Stats() {
     name: string | null,
     avgProfit: number | null,
     totalSold: number | null,
-    emptyMsg: string,
+    emptyMessage: string,
   ) => (
-    <div className={`${cardClass} text-left gap-3`}>
-      <p className={labelClass}>{label}</p>
+    <div className="min-w-0 rounded-2xl border border-border bg-card p-5">
+      <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">
+        {label}
+      </p>
+
       {name ? (
         <>
-          <p className="text-text-primary text-2xl font-black">{name}</p>
-          <p className="text-text-muted text-xs">
-            avg profit{" "}
+          <p
+            className="mt-3 truncate text-xl font-bold text-text-primary"
+            title={name}
+          >
+            {name}
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="text-text-muted">Avg. profit</span>
             <span
-              className={`font-bold ${avgProfit && avgProfit >= 0 ? "text-status-sold" : "text-red-400"}`}
+              className={`font-semibold ${
+                (avgProfit ?? 0) >= 0 ? "text-status-sold" : "text-red-400"
+              }`}
             >
-              ${avgProfit?.toFixed(2)}
+              {avgProfit == null ? "—" : `$${Number(avgProfit).toFixed(2)}`}
             </span>
-            {" · "}
-            <span className="text-text-primary font-semibold">
-              {totalSold} sales
-            </span>
+          </div>
+
+          <p className="mt-1 text-xs text-text-muted">
+            {totalSold ?? 0} items sold
           </p>
         </>
       ) : (
-        <p className="text-text-muted text-sm">{emptyMsg}</p>
+        <p className="mt-3 text-sm leading-relaxed text-text-muted">
+          {emptyMessage}
+        </p>
       )}
     </div>
   );
+
   return (
-    <div className="mx-auto p-10">
-      <h1
-        className={`lg:text-6xl text-5xl font-extrabold mt-20 relative z-1 ${styles.chrome}`}
-      >
-        Stats
-      </h1>
+    <main className="mx-auto max-w-350 px-4 pb-12 pt-24 sm:px-6 lg:px-10">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-green-primary">
+            Your business at a glance
+          </p>
+          <h1
+            className={`text-5xl font-extrabold lg:text-6xl ${styles.chrome}`}
+          >
+            Stats
+          </h1>
+          <p className="mt-3 text-sm text-text-muted">
+            Track your profits, inventory, and best-performing categories.
+          </p>
+        </div>
+
+        <p className="text-sm text-text-muted">
+          Showing:{" "}
+          <span className="font-medium text-text-primary">{periodLabel}</span>
+        </p>
+      </div>
+
+      <div className="mt-7 flex flex-wrap gap-2" aria-label="Stats time period">
+        {PERIOD_OPTIONS.map((option) => {
+          const active = period === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setPeriod(option.value)}
+              aria-pressed={active}
+              className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+                active
+                  ? "border-green-hover bg-green-primary text-silver-primary"
+                  : "border-border bg-card text-text-muted hover:border-green-hover hover:text-text-primary"
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
 
       {error && (
-        <div className="mt-6 text-center text-red-400 text-lg">{error}</div>
+        <div
+          role="alert"
+          className="mt-6 rounded-xl border border-red-400/30 bg-red-400/5 p-4 text-sm text-red-400"
+        >
+          {error}
+        </div>
       )}
 
-      {stats && (
-        <div className="mt-10">
-          {/* Inventory */}
-          {sectionHeader("Inventory")}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div className={cardClass}>
-              <p className={labelClass}>Total Items</p>
-              <p className={valueClass}>{stats.total_items}</p>
-            </div>
-            <div className={cardClass}>
-              <p className={labelClass}>Items Sold</p>
-              <p className={valueClass}>{stats.items_sold}</p>
-            </div>
-            <div className={cardClass}>
-              <p className={labelClass}>Sell Rate</p>
-              <p className={valueClass}>{stats.sell_through_rate}%</p>
-            </div>
-          </div>
+      {loading && (
+        <p className="mt-8 text-sm text-text-muted">Loading your stats…</p>
+      )}
 
-          {/* Financials */}
-          {sectionHeader("Financials")}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className={cardClass}>
-              <p className={labelClass}>Total Invested</p>
-              <p className={valueClass}>${stats.total_invested}</p>
-            </div>
-            <div className={cardClass}>
-              <p className={labelClass}>Total Revenue</p>
-              <p className={valueClass}>${stats.total_revenue}</p>
-            </div>
-            <div className={cardClass}>
-              <p className={labelClass}>Avg Profit / Item</p>
+      {!loading && !error && stats && (
+        <>
+          {sectionHeader("Overview")}
+
+          {/* Row 1: primary business metrics */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-green-primary/30 bg-card p-5">
+              <p className="text-sm text-text-muted">Realized profit</p>
               <p
-                className={`text-4xl font-black ${stats.avg_profit_per_item >= 0 ? "text-status-sold" : "text-red-400"}`}
+                className={`mt-3 text-3xl font-bold tracking-tight ${
+                  stats.total_profit >= 0 ? "text-status-sold" : "text-red-400"
+                }`}
               >
-                ${stats.avg_profit_per_item}
+                ${Number(stats.total_profit).toFixed(2)}
+              </p>
+              <p className="mt-2 text-xs text-text-muted">
+                Profit on items sold during {periodLabel.toLowerCase()}
               </p>
             </div>
-            <div className={cardClass}>
-              <p className={labelClass}>Net Profit</p>
-              <p
-                className={`text-4xl font-black ${stats.total_profit >= 0 ? "text-status-sold" : "text-red-400"}`}
+
+            {[
+              {
+                label: "Revenue",
+                value: `$${Number(stats.total_revenue).toFixed(2)}`,
+                description: "From sales in this period",
+              },
+              {
+                label: "Items sold",
+                value: String(stats.items_sold),
+                description: "Completed sales in this period",
+              },
+              {
+                label: "Sell-through",
+                value: `${Number(stats.sell_through_rate).toFixed(1)}%`,
+                description: "Items acquired in this period that are sold",
+              },
+            ].map((metric) => (
+              <div
+                key={metric.label}
+                className="rounded-2xl border border-border bg-card p-5"
               >
-                ${stats.total_profit}
-              </p>
-            </div>
+                <p className="text-sm text-text-muted">{metric.label}</p>
+                <p className="mt-3 text-2xl font-semibold tracking-tight text-text-primary">
+                  {metric.value}
+                </p>
+                <p className="mt-2 text-xs text-text-muted">
+                  {metric.description}
+                </p>
+              </div>
+            ))}
           </div>
 
-          {/* Performance */}
-          {sectionHeader("Performance")}
-          <div className="grid grid-cols-2 gap-4">
-            <div className={cardClass}>
-              <p className={labelClass}>Avg Sell Time</p>
-              <p className={valueClass}>
-                {stats.avg_sell_days !== null ? `${stats.avg_sell_days}d` : "—"}
-              </p>
-            </div>
-            <div className={cardClass}>
-              <p className={labelClass}>Unsold Items</p>
-              <p className={valueClass}>
-                {stats.total_items - stats.items_sold}
-              </p>
-            </div>
-          </div>
+          {sectionHeader("Top performers")}
 
-          {/* Insights */}
-          {sectionHeader("Insights")}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Row 2: your original insights */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {insightCard(
-              "Best Brand",
+              "Best brand",
               stats.best_brand,
               stats.best_brand_avg_profit,
               stats.best_brand_total_sold,
-              "Need 2+ sales of same brand",
+              "Sell at least 2 items from a brand to see your top performer.",
             )}
+
             {insightCard(
-              "Best Style",
+              "Best style",
               stats.best_style,
               stats.best_style_avg_profit,
               stats.best_style_total_sold,
-              "Need 2+ sales of same style",
+              "Sell at least 2 items of a style to see your top performer.",
             )}
+
             {insightCard(
-              "Best Store",
+              "Best store",
               stats.best_store,
               stats.best_store_avg_profit,
               stats.best_store_total_sold,
-              "Need 2+ sales from same store",
+              "Sell at least 2 items from a store to see your top performer.",
             )}
           </div>
-        </div>
+
+          {sectionHeader("Trends")}
+          <StatsCharts period={period} />
+        </>
       )}
-      {sectionHeader("Trends")}
-      <StatsCharts />
-    </div>
+    </main>
   );
 }
 

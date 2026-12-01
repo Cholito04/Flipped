@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Item } from "./Types";
+import { PLATFORMS } from "./Types";
 import { money, itemProfit } from "./Format";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -84,7 +85,14 @@ function ItemCard({ item, variant = "full", actions }: ItemCardProps) {
         {actions}
       </div>
 
-      <StatusBadge status={item.status} />
+      <div className="flex items-center gap-2 flex-wrap">
+        <StatusBadge status={item.status} />
+        {item.status === "sold" && item.sold_platform && (
+          <span className="text-xs text-text-muted">
+            on {PLATFORMS.find((p) => p.value === item.sold_platform)?.label}
+          </span>
+        )}
+      </div>
 
       <div className="flex justify-between items-end border-t border-border pt-3">
         <PriceCell label="Bought" value={money(Number(item.price_bought))} />

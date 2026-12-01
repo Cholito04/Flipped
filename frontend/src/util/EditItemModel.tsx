@@ -1,6 +1,8 @@
 import { useState } from "react";
 import api from "../util/axios";
+import { PLATFORMS } from "./Types";
 import type { Brand, Style, Store, Item } from "../util/Types";
+
 function EditItemModal({
   item,
   brands,
@@ -32,6 +34,7 @@ function EditItemModal({
       brand_id: Number(formData.get("brand")),
       style_id: Number(formData.get("style")),
       store_id: Number(formData.get("store")),
+      sold_platform: (formData.get("platform") as string) || null,
     };
     try {
       const { data } = await api.patch(`/inventory/items/${item.id}`, payload);
@@ -183,6 +186,22 @@ function EditItemModal({
                 <option value="not_listed">Not Listed</option>
                 <option value="listed">Listed</option>
                 <option value="sold">Sold</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label className={labelClass}>Sold on</label>
+              <select
+                name="platform"
+                defaultValue={item.sold_platform ?? ""}
+                className={inputClass}
+              >
+                <option value="">—</option>
+                {PLATFORMS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
               </select>
             </div>
 

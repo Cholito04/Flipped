@@ -14,7 +14,7 @@ function Items() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const { menu, modal } = useItemActions(setItems, setError);
-  // items fetch — reruns when filters change
+  // items fetch reruns when filters change
   useEffect(() => {
     async function fetchItems() {
       setLoading(true);
@@ -48,7 +48,7 @@ function Items() {
   }
   return (
     <div className="w-full min-h-screen px-6">
-      <div className="mx-auto pt-20">
+      <div className="mx-auto pt-20 max-w-350">
         <h1
           className={`lg:text-6xl text-5xl font-extrabold mt-20 relative z-1 ${style.chrome}`}
         >

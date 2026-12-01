@@ -104,6 +104,13 @@ class Item(models.Model):
         null=True
     )
 
+    sold_platform = models.CharField(
+        max_length=20,
+        choices=[("depop", "Depop"), ("vinted", "Vinted"), ("ebay", "eBay")],
+        null=True,
+        blank=True,
+    )
+
     @property
     def profit(self):
         if self.price_bought and self.price_sold:

@@ -56,9 +56,6 @@ function App() {
                     <div id="stats">
                       <Dashboard />
                     </div>
-                    <div id="items">
-                      <Items />
-                    </div>
                   </div>
                 }
               />

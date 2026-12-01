@@ -1,20 +1,22 @@
 from decimal import ROUND_DOWN, Decimal
 from ninja.errors import HttpError
 from django.db import transaction
+from datetime import timedelta
 from ninja import Router, Query
 from . import schemas, models
 from ninja_simple_jwt.auth.ninja_auth import HttpJwtAuth
 from django.shortcuts import get_object_or_404
 from typing import List
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Sum
 from django.utils import timezone
 from django.db.models import (
     Avg,
-    F,
-    ExpressionWrapper,
-    DurationField,
+    Count,
     DecimalField,
+    DurationField,
+    ExpressionWrapper,
+    F,
+    Sum,
 )
 
 router = Router(auth=HttpJwtAuth(), tags=["inventory"])
@@ -105,6 +107,10 @@ def update_item(request, item_id: int, payload: schemas.ItemUpdate):
             elif value != "sold":
                 item.sold_at = None  # reset if unmarked as sold
             item.status = value
+        elif item.status == "sold" and item.price_sold is None:
+            raise HttpError(400, "Sold items need a sold price")
+        elif item.status != "sold":
+            item.sold_platform = None
         else:
             setattr(item, attr, value)
 
@@ -122,7 +128,8 @@ def bulk_create_items(request, payload: schemas.ItemBulkIn):
     if payload.status == "sold":
         raise HttpError(400, "Bulk items can't be added as sold")
 
-    store = get_object_or_404(models.Store, id=payload.store_id, user_id=request.user.id)
+    store = get_object_or_404(models.Store, id=payload.store_id,
+                              user_id=request.user.id)
 
     brand_ids = {r.brand_id for r in payload.items}
     style_ids = {r.style_id for r in payload.items}
@@ -204,41 +211,97 @@ def create_stores(request, payload: schemas.StoreIn):
 
 
 @router.get("/stats", response=schemas.StatsOut)
-def inventory_stats(request):
-    items = models.Item.objects.filter(user_id=request.user.id)
-    sold_items = items.filter(status="sold")
+def inventory_stats(request, period: str = "month"):
+    today = timezone.localdate()
 
-    total_invested = items.aggregate(total=Sum("price_bought"))["total"] or 0
-
-    # only sum revenue from actually sold items
-    total_revenue = sold_items.aggregate(total=Sum("price_sold"))["total"] or 0
-
-    total_profit = total_revenue - total_invested
-
-    total_count = items.count()
-    items_sold = sold_items.count()
-    sell_through_rate = round((items_sold / total_count * 100),
-                              1) if total_count > 0 else 0.0
-
-    avg_sell_time = sold_items.filter(
-        sold_at__isnull=False
-    ).annotate(
-        sell_time=ExpressionWrapper(
-            F("sold_at") - F("created_at"), output_field=DurationField()
+    # Use the same calendar boundaries as the frontend charts.
+    if period == "week":
+        start_date = today - timedelta(days=today.weekday())
+    elif period == "month":
+        start_date = today.replace(day=1)
+    elif period == "3months":
+        month_index = today.year * 12 + today.month - 1 - 2
+        start_date = type(today)(
+            month_index // 12,
+            month_index % 12 + 1,
+            1,
         )
-    ).aggregate(avg=Avg("sell_time"))["avg"]
+    elif period == "year":
+        start_date = today.replace(month=1, day=1)
+    elif period == "all":
+        start_date = None
+    else:
+        period = "month"
+        start_date = today.replace(day=1)
 
-    avg_sell_days = avg_sell_time.days if avg_sell_time else None
+    # Items acquired during the selected period.
+    items = models.Item.objects.filter(user_id=request.user.id)
 
-    # avg profit per sold item
+    # Sales are measured by sold_at, not created_at.
+    sales = items.filter(status="sold")
+
+    if start_date is not None:
+        items = items.filter(created_at__date__gte=start_date)
+        sales = sales.filter(
+            sold_at__date__gte=start_date,
+            sold_at__date__lte=today,
+        )
+
+    # Keep sold items with usable prices for profit calculations.
+    priced_sales = sales.filter(
+        price_bought__isnull=False,
+        price_sold__isnull=False,
+    )
+
+    total_invested = (
+        items.aggregate(total=Sum("price_bought"))["total"] or 0
+    )
+
+    total_revenue = (
+        sales.aggregate(total=Sum("price_sold"))["total"] or 0
+    )
+
     profit_expr = ExpressionWrapper(
         F("price_sold") - F("price_bought"),
         output_field=DecimalField(max_digits=10, decimal_places=2),
     )
 
+    # Realized profit is calculated only from items sold in this period.
+    total_profit = (
+        priced_sales.aggregate(total=Sum(profit_expr))["total"] or 0
+    )
+
+    total_count = items.count()
+    items_sold = sales.count()
+
+    # Cohort sell-through: of the items acquired in this period,
+    # how many have sold so far?
+    sold_from_acquired_items = items.filter(status="sold").count()
+
+    sell_through_rate = (
+        round(sold_from_acquired_items / total_count * 100, 1)
+        if total_count
+        else 0.0
+    )
+
+    avg_sell_time = sales.filter(
+        sold_at__isnull=False
+    ).annotate(
+        sell_time=ExpressionWrapper(
+            F("sold_at") - F("created_at"),
+            output_field=DurationField(),
+        )
+    ).aggregate(avg=Avg("sell_time"))["avg"]
+
+    avg_sell_days = (
+        round(avg_sell_time.total_seconds() / 86400, 1)
+        if avg_sell_time is not None
+        else None
+    )
+
     def best_by(field):
-        return (
-            sold_items
+        result = (
+            priced_sales
             .values(field)
             .annotate(
                 avg_profit=Avg(profit_expr),
@@ -248,45 +311,48 @@ def inventory_stats(request):
             .order_by("-avg_profit")
             .first()
         )
+        return result
 
     best_brand = best_by("brand__brand")
     best_style = best_by("style__style")
     best_store = best_by("store__store")
 
-    avg_profit_per_item = sold_items.aggregate(avg=Avg(profit_expr))["avg"] or 0
+    avg_profit_per_item = (
+        priced_sales.aggregate(avg=Avg(profit_expr))["avg"] or 0
+    )
 
     return {
-        "total_invested": float(total_invested),
-        "total_revenue": float(total_revenue),
-        "total_profit": float(total_profit),
+        "total_invested": round(float(total_invested), 2),
+        "total_revenue": round(float(total_revenue), 2),
+        "total_profit": round(float(total_profit), 2),
         "items_sold": items_sold,
+        "total_items": total_count,
         "sell_through_rate": sell_through_rate,
         "avg_sell_days": avg_sell_days,
-        "total_items": total_count,
         "avg_profit_per_item": round(float(avg_profit_per_item), 2),
-        "best_brand": (
-            best_brand["brand__brand"] if best_brand else None
-        ),
+
+        "best_brand": best_brand["brand__brand"] if best_brand else None,
         "best_brand_avg_profit": (
-            round(best_brand["avg_profit"], 2) if best_brand else None
+            round(float(best_brand["avg_profit"]), 2)
+            if best_brand else None
         ),
         "best_brand_total_sold": (
             best_brand["total_sold"] if best_brand else None
         ),
-        "best_style": (
-            best_style["style__style"] if best_style else None
-        ),
+
+        "best_style": best_style["style__style"] if best_style else None,
         "best_style_avg_profit": (
-            round(best_style["avg_profit"], 2) if best_style else None
+            round(float(best_style["avg_profit"]), 2)
+            if best_style else None
         ),
         "best_style_total_sold": (
             best_style["total_sold"] if best_style else None
         ),
-        "best_store": (
-            best_store["store__store"] if best_store else None
-        ),
+
+        "best_store": best_store["store__store"] if best_store else None,
         "best_store_avg_profit": (
-            round(best_store["avg_profit"], 2) if best_store else None
+            round(float(best_store["avg_profit"]), 2)
+            if best_store else None
         ),
         "best_store_total_sold": (
             best_store["total_sold"] if best_store else None
