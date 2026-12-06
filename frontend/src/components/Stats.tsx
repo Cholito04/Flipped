@@ -2,6 +2,8 @@ import styles from "../styles/cs.module.css";
 import { useEffect, useState } from "react";
 import api from "../util/axios";
 import StatsCharts, { type StatsPeriod } from "../util/StatsCharts";
+import PeriodFilter from "../util/PeriodFilter";
+import { periodLabel, type Period } from "../util/periods";
 
 interface StatsData {
   total_invested: number;
@@ -22,14 +24,6 @@ interface StatsData {
   best_store_avg_profit: number | null;
   best_store_total_sold: number | null;
 }
-
-const PERIOD_OPTIONS: { value: StatsPeriod; label: string }[] = [
-  { value: "week", label: "This week" },
-  { value: "month", label: "This month" },
-  { value: "3months", label: "3 months" },
-  { value: "year", label: "This year" },
-  { value: "all", label: "All time" },
-];
 
 function Stats() {
   const [stats, setStats] = useState<StatsData | null>(null);
@@ -69,10 +63,6 @@ function Stats() {
       cancelled = true;
     };
   }, [period]);
-
-  const periodLabel =
-    PERIOD_OPTIONS.find((option) => option.value === period)?.label ??
-    "This month";
 
   const sectionHeader = (title: string) => (
     <div className="flex items-center gap-4 mb-4 mt-8">
@@ -146,30 +136,14 @@ function Stats() {
 
         <p className="text-sm text-text-muted">
           Showing:{" "}
-          <span className="font-medium text-text-primary">{periodLabel}</span>
+          <span className="font-medium text-text-primary">
+            {periodLabel(period)}
+          </span>{" "}
         </p>
       </div>
 
-      <div className="mt-7 flex flex-wrap gap-2" aria-label="Stats time period">
-        {PERIOD_OPTIONS.map((option) => {
-          const active = period === option.value;
-
-          return (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setPeriod(option.value)}
-              aria-pressed={active}
-              className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                active
-                  ? "border-green-hover bg-green-primary text-silver-primary"
-                  : "border-border bg-card text-text-muted hover:border-green-hover hover:text-text-primary"
-              }`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
+      <div className="mt-7">
+        <PeriodFilter value={period} onChange={setPeriod} />
       </div>
 
       {error && (
@@ -201,7 +175,7 @@ function Stats() {
                 ${Number(stats.total_profit).toFixed(2)}
               </p>
               <p className="mt-2 text-xs text-text-muted">
-                Profit on items sold during {periodLabel.toLowerCase()}
+                Profit on items sold during {periodLabel(period).toLowerCase()}
               </p>
             </div>
 

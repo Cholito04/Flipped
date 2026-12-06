@@ -1,7 +1,17 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap");
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Protomo';
+  src: url('./assets/fonts/Orbitron/Orbitron-VariableFont_wght.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
-  --color-bg: #121314;
+  --font-sans: "Protomo", ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #121314; 
   --color-card: #1D1F21;
   --color-border: #3A3D40;
   --color-border-dark: #1e2a1e;

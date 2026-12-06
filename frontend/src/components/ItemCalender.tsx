@@ -7,6 +7,7 @@ import { useItemActions } from "../util/useItemActions";
 import type { Item } from "../util/Types";
 import ItemCard from "../util/ItemCard";
 import type { ReactNode } from "react";
+import style from "../styles/cs.module.css";
 
 type ValuePiece = Date | null;
 
@@ -305,11 +306,22 @@ function ItemCalender() {
   });
 
   return (
-    <div className="w-full px-10 sm:px-6">
+    <div className="w-full">
+      <div className="pt-24">
+        {/* Header */}
+        <div className="bg-green-primary text-center px-8 py-8 border-b border-border">
+          <h1
+            className={`lg:text-6xl text-5xl font-extrabold relative z-1 ${style.chrome}`}
+          >
+            Calender
+          </h1>
+          <p className="text-silver-primary text-sm mt-2">check out lastest items bought/sold </p>
+        </div>
+      </div>
       <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-8 lg:gap-12 pt-8 lg:pt-16">
           {/* Calendar */}
-          <div className="w-full mt-20">
+          <div className="w-full mt-10">
             <div className="mb-4">
               <h1 className="text-text-primary text-xl font-semibold">
                 Select a date
@@ -359,7 +371,7 @@ function ItemCalender() {
           </div>
 
           {/* Activity */}
-          <div className="w-full mt-20">
+          <div className="w-full mt-10">
             <h1 className="text-text-primary text-xl font-semibold mb-9">
               {formattedDate}
             </h1>

@@ -5,8 +5,9 @@ import api from "../util/axios";
 import { useItemActions } from "../util/useItemActions";
 import type { Item } from "../util/Types";
 import ItemCard from "../util/ItemCard";
-
-type Period = "week" | "month" | "3months" | "year" | "all";
+import style from "../styles/cs.module.css";
+import PeriodFilter from "../util/PeriodFilter";
+import type { Period } from "../util/periods";
 
 interface DashboardStats {
   total_invested: number;
@@ -21,14 +22,6 @@ interface DashboardStats {
   best_style?: string | null;
   best_store?: string | null;
 }
-
-const PERIODS: { value: Period; label: string }[] = [
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
-  { value: "3months", label: "3 Months" },
-  { value: "year", label: "Year" },
-  { value: "all", label: "All" },
-];
 
 const ADD_ACTIONS = [
   { to: "/additem", title: "Add item", sub: "Record a new find" },
@@ -58,11 +51,9 @@ function Stat({
   color?: string;
 }) {
   return (
-    <div className="bg-card border border-border rounded-xl p-4 text-center">
-      <p className="text-text-muted text-xs uppercase tracking-widest">
-        {label}
-      </p>
-      <p className={`text-2xl font-black mt-1 ${color}`}>{value}</p>
+    <div className="px-5 first:pl-0 border-l border-border first:border-l-0">
+      <p className="text-text-muted text-sm uppercase tracking-wide">{label}</p>
+      <p className={`text-m font-bold mt-1 ${color}`}>{value}</p>
     </div>
   );
 }
@@ -153,21 +144,37 @@ function Dashboard() {
     )
     .slice(0, 4);
 
-  const displayName = (() => {
-    try {
-      const raw = localStorage.getItem("user");
-      if (!raw) return "";
-      const user = JSON.parse(raw);
-      return user.first_name || user.username || user.name || "";
-    } catch {
-      return "";
-    }
-  })();
+  const [displayName, setDisplayName] = useState("");
 
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/me") // match the URL to wherever you mounted the router
+      .then(({ data }) => {
+        if (active) setDisplayName(data.username || "");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const dash = (v: string) => (loadingItems ? "…" : v);
 
   return (
-    <div className="w-full px-10 sm:px-6">
+    <div className="w-full">
+      <div className="pt-24">
+        {/* Header */}
+        <div className="bg-green-primary text-center px-8 py-8 border-b border-border">
+          <h1
+            className={`lg:text-6xl text-5xl font-extrabold relative z-1 ${style.chrome}`}
+          >
+            Dashboard
+          </h1>
+          <p className="text-silver-primary text-sm mt-2">
+            Overview of all actvity
+          </p>
+        </div>
+      </div>
       <div className="max-w-7xl mx-auto pt-8 lg:pt-16">
         <div className="mt-20 flex flex-col gap-10">
           {/* Header */}
@@ -206,20 +213,8 @@ function Dashboard() {
           {/* Performance */}
           <section>
             <SectionHeader title="Performance" />
-            <div className="flex flex-wrap gap-2 mb-4">
-              {PERIODS.map((p) => (
-                <button
-                  key={p.value}
-                  onClick={() => setPeriod(p.value)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest border transition-all ${
-                    period === p.value
-                      ? "bg-green-primary text-silver-primary border-green-hover"
-                      : "text-text-muted border-border hover:text-text-primary"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
+            <div className="mb-4">
+              <PeriodFilter value={period} onChange={setPeriod} />
             </div>
 
             {statsError && (
@@ -234,7 +229,7 @@ function Dashboard() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className=" text-3xl font-bold flex flex-wrap gap-y-4 mt-10">
               <Stat
                 label="Profit"
                 value={stats ? money(stats.total_profit) : "…"}
@@ -271,7 +266,7 @@ function Dashboard() {
             {itemsError && (
               <p className="mb-3 text-sm text-red-400">{itemsError}</p>
             )}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-3 text-2xl">
               <Stat label="In stock" value={dash(String(unsoldItems.length))} />
               <Stat label="Listed" value={dash(String(listedCount))} />
               <Stat label="Cost tied up" value={dash(money(inventoryCost))} />

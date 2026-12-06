@@ -50,7 +50,7 @@ function Figure({
   return (
     <div className="px-5 first:pl-0 border-l border-border first:border-l-0">
       <p className="text-text-muted text-sm uppercase tracking-wide">{label}</p>
-      <p className={`text-m font-medium mt-1 ${color}`}>{value}</p>
+      <p className={`text-m font-bold mt-1 ${color}`}>{value}</p>
     </div>
   );
 }
@@ -298,13 +298,18 @@ function Trips() {
   ];
   return (
     <div className="w-full min-h-screen px-6 pb-16">
-      <div className="max-w-350  mx-auto pt-20">
-        <h1
-          className={`lg:text-6xl text-5xl font-extrabold mt-20 relative z-1 ${style.chrome}`}
-        >
-          Trips
-        </h1>
-
+      <div className="pt-24">
+        {/* Header */}
+        <div className="bg-green-primary text-center px-8 py-8 border-b border-border">
+          <h1
+            className={`lg:text-6xl text-5xl font-extrabold relative z-1 ${style.chrome}`}
+          >
+            Trips
+          </h1>
+          <p className="text-silver-primary text-sm mt-2">View latest trips</p>
+        </div>
+      </div>
+      <div className="max-w-350  mx-auto">
         {error && (
           <div className="mt-6 text-center text-red-400 text-lg">{error}</div>
         )}
@@ -319,7 +324,8 @@ function Trips() {
         ) : (
           <>
             {/* summary strip */}
-            <div className=" flex flex-wrap gap-y-4 mt-10 pb-8 border-b border-border">
+            <div className=" text-3xl font-bold flex flex-wrap gap-y-4 mt-10 pb-8 border-b border-border">
+              {" "}
               <Figure label="Trips" value={String(trips.length)} />
               <Figure label="Total spent" value={money(totals.spent)} />
               <Figure
@@ -342,10 +348,10 @@ function Trips() {
                 <button
                   key={o.key}
                   onClick={() => setSortBy(o.key)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest border transition-all ${
+                  className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
                     sortBy === o.key
-                      ? "bg-green-primary text-silver-primary border-green-hover"
-                      : "text-text-muted border-border hover:text-text-primary"
+                      ? "border-green-hover bg-green-primary text-silver-primary"
+                      : "border-border bg-card text-text-muted hover:border-green-hover hover:text-text-primary"
                   }`}
                 >
                   {o.label}

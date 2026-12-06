@@ -53,7 +53,7 @@ function Login({ setSession }: Props) {
       <div className="w-full min-h-screen flex items-center justify-center">
         <div className="bg-card border border-border-dark w-full max-w-100 h-120 rounded-2xl overflow-hidden">
           <div className="bg-green-primary text-center px-8 py-6 border-b border-border">
-            <h1 className="text-4xl font-extrabold text-silver-primary">
+            <h1 className="text-4xl text-silver-primary">
               LOGIN
             </h1>
             <p className="text-silver-primary text-sm mt-1 opacity-70">

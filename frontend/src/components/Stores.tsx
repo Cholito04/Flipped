@@ -218,14 +218,21 @@ function Stores() {
   ];
 
   return (
-    <div className="w-full min-h-screen px-6 pb-16">
-      <div className="max-w-350 mx-auto pt-20">
-        <h1
-          className={`lg:text-6xl text-5xl font-extrabold mt-20 relative z-1 ${style.chrome}`}
-        >
-          Stores
-        </h1>
-
+    <div className="w-full min-h-screen pb-16">
+      <div className="pt-24">
+        {/* Header */}
+        <div className="bg-green-primary text-center px-8 py-8 border-b border-border">
+          <h1
+            className={`lg:text-6xl text-5xl font-extrabold relative z-1 ${style.chrome}`}
+          >
+            Stores
+          </h1>
+          <p className="text-silver-primary text-sm mt-2">
+            All the stores that you visit
+          </p>
+        </div>
+      </div>
+      <div className="max-w-350 mx-auto">
         {error && (
           <div className="mt-6 text-center text-red-400 text-lg">{error}</div>
         )}
@@ -240,7 +247,7 @@ function Stores() {
         ) : (
           <>
             {/* summary strip */}
-            <div className=" text-xl flex flex-wrap gap-y-4 mt-10 pb-8 border-b border-border">
+            <div className=" text-3xl font-bold flex flex-wrap gap-y-4 mt-10 pb-8 border-b border-border">
               <Figure label="Stores" value={String(stores.length)} />
               <Figure label="Total spent" value={money(totals.spent)} />
               <Figure
@@ -258,10 +265,10 @@ function Stores() {
                   <button
                     key={o.key}
                     onClick={() => setSortBy(o.key)}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest border transition-all ${
+          className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
                       sortBy === o.key
-                        ? "bg-green-primary text-silver-primary border-green-hover"
-                        : "text-text-muted border-border hover:text-text-primary"
+                        ? "border-green-hover bg-green-primary text-silver-primary"
+                        : "border-border bg-card text-text-muted hover:border-green-hover hover:text-text-primary"
                     }`}
                   >
                     {o.label}

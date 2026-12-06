@@ -47,14 +47,20 @@ function Items() {
     );
   }
   return (
-    <div className="w-full min-h-screen px-6">
-      <div className="mx-auto pt-20 max-w-350">
-        <h1
-          className={`lg:text-6xl text-5xl font-extrabold mt-20 relative z-1 ${style.chrome}`}
-        >
-          Items
-        </h1>
+    <div className="w-full min-h-screen">
+      <div className="pt-24">
+        {/* Header */}
+        <div className="bg-green-primary text-center px-8 py-8 border-b border-border">
+          <h1
+            className={`lg:text-6xl text-5xl font-extrabold relative z-1 ${style.chrome}`}
+          >
+            Items
+          </h1>
+          <p className="text-silver-primary text-sm mt-2">See all your items</p>
+        </div>
+      </div>
 
+      <div className="mx-auto pt-10 max-w-350">
         {/* filters */}
         <div className="flex gap-3 mt-8 flex-wrap">
           <select

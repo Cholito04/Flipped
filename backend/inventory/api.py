@@ -86,33 +86,34 @@ def list_items(request, filters: schemas.ItemFilterSchema = Query(...)):
     return filters.filter(items)
 
 
+FK_MODELS = {
+    "brand_id": ("brand", models.Brand),
+    "style_id": ("style", models.Style),
+    "store_id": ("store", models.Store),
+}
+
+
 @router.patch("/items/{item_id}", response=schemas.ItemOut)
 def update_item(request, item_id: int, payload: schemas.ItemUpdate):
     item = get_object_or_404(models.Item, id=item_id, user=request.user)
+    was_sold = item.status == "sold"
 
     for attr, value in payload.dict(exclude_unset=True).items():
-        if attr == "brand_id":
-            item.brand = get_object_or_404(models.Brand,
-                                           id=value, user=request.user)
-        elif attr == "style_id":
-            item.style = get_object_or_404(models.Style,
-                                           id=value, user=request.user)
-
-        elif attr == "store_id":
-            item.store = get_object_or_404(models.Store,
-                                           id=value, user=request.user)
-        elif attr == "status":
-            if value == "sold" and item.status != "sold":
-                item.sold_at = timezone.now()
-            elif value != "sold":
-                item.sold_at = None  # reset if unmarked as sold
-            item.status = value
-        elif item.status == "sold" and item.price_sold is None:
-            raise HttpError(400, "Sold items need a sold price")
-        elif item.status != "sold":
-            item.sold_platform = None
+        if attr in FK_MODELS:
+            field, model = FK_MODELS[attr]
+            setattr(item, field, get_object_or_404(model, id=value, user=request.user))
         else:
             setattr(item, attr, value)
+
+    # Validate and fix up derived fields once, after everything is applied
+    if item.status == "sold":
+        if item.price_sold is None:
+            raise HttpError(400, "Sold items need a sold price")
+        if not was_sold:
+            item.sold_at = timezone.now()
+    else:
+        item.sold_at = None
+        item.sold_platform = None
 
     item.save()
     return item

@@ -7,7 +7,7 @@ function Hero() {
       <div className="mx-auto text-center p-20">
         <div className={`${styles.glow}`}> </div>
         <h1
-          className={`lg:text-9xl text-8xl font-extrabold mt-40 relative z-1 ${styles.chrome}`}
+          className={`lg:text-9xl font-extrabold text-8xl mt-40 relative z-1 ${styles.chrome}`}
         >
           FLIPPED.
         </h1>
