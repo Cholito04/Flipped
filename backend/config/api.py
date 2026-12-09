@@ -23,6 +23,6 @@ def register_user(request, payload: UserIn):
     return 201, None
 
 
-@api.get("/me", response=UserOut)
+@api.get("/auth/me", response=UserOut)
 def me(request):
     return request.user

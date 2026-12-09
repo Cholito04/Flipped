@@ -149,7 +149,7 @@ function Dashboard() {
   useEffect(() => {
     let active = true;
     api
-      .get("/me") // match the URL to wherever you mounted the router
+      .get("/me") // match the URL to wherever the router is 
       .then(({ data }) => {
         if (active) setDisplayName(data.username || "");
       })
@@ -195,7 +195,7 @@ function Dashboard() {
                   className="flex items-center gap-4 bg-card border border-border rounded-2xl p-5 transition-all hover:border-green-primary/60 hover:bg-green-primary/5"
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-primary/10 text-2xl text-green-primary">
-                    +
+                    →
                   </span>
                   <span className="min-w-0">
                     <span className="block text-text-primary font-semibold">

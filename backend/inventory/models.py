@@ -91,6 +91,7 @@ class Item(models.Model):
         null=True
     )
     image_url = models.URLField(blank=True, null=True)
+    image = models.ImageField(upload_to="items/", null=True, blank=True)
     price_bought = models.DecimalField(decimal_places=2,
                                        max_digits=10, null=True)
     price_sold = models.DecimalField(decimal_places=2,

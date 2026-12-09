@@ -14,6 +14,7 @@ import Trips from "./components/Trips";
 import ItemCalendar from "./components/ItemCalender";
 import Stats from "./components/Stats";
 import BulkAdd from "./components/BulkAdd";
+import ImageTest from "./util/ImageTest";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -56,16 +57,22 @@ function App() {
                     <div id="stats">
                       <Dashboard />
                     </div>
+                    <div>
+                      <div id="test">
+                        <ImageTest />
+                      </div>
+                    </div>
                   </div>
                 }
               />
               <Route path="/items" element={<Items />} />
-              <Route path="/additem" element={<AddItem />} />
+              <Route path="/bitem" element={<AddItem />} />
               <Route path="/stores" element={<Stores />} />
               <Route path="/itemcalander" element={<ItemCalendar />} />
               <Route path="/trips" element={<Trips />} />
               <Route path="/stats" element={<Stats />} />
-              <Route path="/bulkadd" element={<BulkAdd />} />
+              <Route path="/additem" element={<BulkAdd />} />
+              <Route path="/imagetest" element={<ImageTest />} />
               <Route path="*" element={<Navigate to="/dashboard" />} />
             </Routes>
           </>

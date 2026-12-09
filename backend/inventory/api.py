@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from typing import List
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from ninja import File, UploadedFile
 from django.db.models import (
     Avg,
     Count,
@@ -60,7 +61,18 @@ def create_item(request, payload: schemas.ItemIn):
     return item
 
 
-@router.delete("/items/{item_id}")
+@router.post("/items/{int:item_id}/image", response=schemas.ItemOut)
+def upload_item_image(request, item_id: int, image: UploadedFile = File(...)):
+    item = get_object_or_404(models.Item, id=item_id, user=request.user)
+    if not (image.content_type or "").startswith("image/"):
+        raise HttpError(400, "File must be an image")
+    if image.size > 5 * 1024 * 1024:
+        raise HttpError(400, "Image must be under 5 MB")
+    item.image.save(image.name, image, save=True)
+    return item
+
+
+@router.delete("/items/{int:item_id}")
 def delete_item(request, item_id: int):
     item = get_object_or_404(
         models.Item,
@@ -73,7 +85,7 @@ def delete_item(request, item_id: int):
     return {"success": True}
 
 
-@router.get("/items/{item_id}", response=schemas.ItemOut, summary="Get Item",
+@router.get("/items/{int:item_id}", response=schemas.ItemOut, summary="Get Item",
             description="Retrieve an item from a user's inventory")
 def get_item(request, item_id: int):
     item = get_object_or_404(models.Item, id=item_id, user=request.user)
@@ -93,7 +105,7 @@ FK_MODELS = {
 }
 
 
-@router.patch("/items/{item_id}", response=schemas.ItemOut)
+@router.patch("/items/{int:item_id}", response=schemas.ItemOut)
 def update_item(request, item_id: int, payload: schemas.ItemUpdate):
     item = get_object_or_404(models.Item, id=item_id, user=request.user)
     was_sold = item.status == "sold"
@@ -124,8 +136,14 @@ def bulk_create_items(request, payload: schemas.ItemBulkIn):
     qty = len(payload.items)
     if not 1 <= qty <= 500:
         raise HttpError(400, "Add between 1 and 500 items")
-    if payload.total_price < 0:
-        raise HttpError(400, "Total price can't be negative")
+    row_prices = [r.price for r in payload.items]
+
+    if (payload.total_price is not None and payload.total_price < 0) or any(
+        p is not None and p < 0 for p in row_prices
+    ):
+        raise HttpError(400, "Prices can't be negative")
+    if payload.total_price is not None and any(p is not None for p in row_prices):
+        raise HttpError(400, "Send a total price or per-item prices, not both")
     if payload.status == "sold":
         raise HttpError(400, "Bulk items can't be added as sold")
 
@@ -139,12 +157,14 @@ def bulk_create_items(request, payload: schemas.ItemBulkIn):
     if len(brands) != len(brand_ids) or len(styles) != len(style_ids):
         raise HttpError(400, "Invalid brand or style")
 
-    # split evenly, then hand out leftover cents so the total is exact
-    base = (payload.total_price / qty).quantize(Decimal("0.01"),
-                                                rounding=ROUND_DOWN)
-    prices = [base] * qty
-    for i in range(int((payload.total_price - base * qty) * 100)):
-        prices[i] += Decimal("0.01")
+    if payload.total_price is not None:
+        # split evenly, then hand out leftover cents so the total is exact
+        base = (payload.total_price / qty).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+        prices = [base] * qty
+        for i in range(int((payload.total_price - base * qty) * 100)):
+            prices[i] += Decimal("0.01")
+    else:
+        prices = row_prices  # None where the user left a price blank
 
     with transaction.atomic():
         return [

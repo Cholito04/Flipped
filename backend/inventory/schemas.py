@@ -31,6 +31,7 @@ class ItemOut(Schema):
     sold_at: Optional[datetime] = None
     sell_time_days: Optional[int] = None
     sold_platform: Optional[str] = None
+    image: Optional[str] = None
 
     @staticmethod
     def resolve_sell_time_days(obj):
@@ -56,12 +57,13 @@ class BulkItemRow(Schema):
     style_id: int
     size: str
     category: str
+    price: Optional[Decimal] = None
 
 
 class ItemBulkIn(Schema):
     store_id: int
     status: str = "not_listed"
-    total_price: Decimal
+    total_price: Optional[Decimal] = None
     items: List[BulkItemRow]
 
 
