@@ -33,4 +33,5 @@ export interface Item {
   sold_at: string | null;
   sell_time_days: number | null;
   sold_platform: Platform | null;
+  listed_at?: string | null;
 }

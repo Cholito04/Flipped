@@ -6,7 +6,7 @@ api = NinjaAPI()
 
 
 @api.post("/auth/register", response={201: None, 400: dict})
-def register_user(request, payload: UserIn): 
+def register_user(request, payload: UserIn):
     User = get_user_model()
     if User.objects.filter(username=payload.username).exists():
         return 400, {"error": "Username already taken"}
@@ -25,4 +25,5 @@ def register_user(request, payload: UserIn):
 
 @api.get("/auth/me", response=UserOut)
 def me(request):
-    return request.user
+    user_id = request.user.id
+    return user_id

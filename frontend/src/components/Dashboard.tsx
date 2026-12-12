@@ -8,6 +8,7 @@ import ItemCard from "../util/ItemCard";
 import style from "../styles/cs.module.css";
 import PeriodFilter from "../util/PeriodFilter";
 import type { Period } from "../util/periods";
+import GoalCard from "../util/GoalCard";
 
 interface DashboardStats {
   total_invested: number;
@@ -149,7 +150,7 @@ function Dashboard() {
   useEffect(() => {
     let active = true;
     api
-      .get("/me") // match the URL to wherever the router is 
+      .get("/me") // match the URL to wherever the router is
       .then(({ data }) => {
         if (active) setDisplayName(data.username || "");
       })
@@ -209,6 +210,11 @@ function Dashboard() {
               ))}
             </div>
           </div>
+
+          <section>
+            <SectionHeader title="Monthly goal" />
+            <GoalCard />
+          </section>
 
           {/* Performance */}
           <section>

@@ -8,13 +8,13 @@ import Dashboard from "./components/Dashboard";
 import Pricing from "./components/Pricing";
 import DashbNavbar from "./components/DashbNavbar";
 import Items from "./components/Items";
-import AddItem from "./components/AddItem";
 import Stores from "./components/Stores";
 import Trips from "./components/Trips";
 import ItemCalendar from "./components/ItemCalender";
 import Stats from "./components/Stats";
 import BulkAdd from "./components/BulkAdd";
 import ImageTest from "./util/ImageTest";
+import GoalCard from "./util/GoalCard";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -66,13 +66,13 @@ function App() {
                 }
               />
               <Route path="/items" element={<Items />} />
-              <Route path="/bitem" element={<AddItem />} />
               <Route path="/stores" element={<Stores />} />
               <Route path="/itemcalander" element={<ItemCalendar />} />
               <Route path="/trips" element={<Trips />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/additem" element={<BulkAdd />} />
               <Route path="/imagetest" element={<ImageTest />} />
+              <Route path="goal" element={<GoalCard />} />
               <Route path="*" element={<Navigate to="/dashboard" />} />
             </Routes>
           </>

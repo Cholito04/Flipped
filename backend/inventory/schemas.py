@@ -32,6 +32,7 @@ class ItemOut(Schema):
     sell_time_days: Optional[int] = None
     sold_platform: Optional[str] = None
     image: Optional[str] = None
+    listed_at: Optional[datetime] = None
 
     @staticmethod
     def resolve_sell_time_days(obj):
@@ -94,6 +95,24 @@ class StoreOut(Schema):
     store: str
 
 
+# all thing stats
+
+class GroupStat(Schema):
+    name: str
+    sold: int
+    avg_days: Optional[float] = None
+    total_profit: float
+    avg_profit: Optional[float] = None
+
+
+class InsightsOut(Schema):
+    brand: List[GroupStat]
+    category: List[GroupStat]
+    platform: List[GroupStat]
+    stale: List[ItemOut]
+    stale_days: int
+
+
 class StatsOut(Schema):
     total_invested: float
     total_revenue: float
@@ -121,3 +140,22 @@ class ItemFilterSchema(FilterSchema):
     style_id: Optional[int] = None
     store_id: Optional[int] = None
     name: Annotated[Optional[str], FilterLookup("name__icontains")] = None
+
+
+class GoalIn(Schema):
+    monthly_profit: Decimal
+
+
+class GoalOut(Schema):
+    target: Optional[float] = None
+    status: str  # "no_goal" | "met" | "needs_data" | "active"
+    profit_so_far: float
+    remaining: float
+    progress_pct: float
+    days_left: int
+    unsold_stock: int
+    items_to_sell: Optional[int] = None
+    items_to_add: Optional[int] = None
+    per_week: Optional[int] = None
+    basis_avg_profit: Optional[float] = None
+    basis_sell_through: Optional[float] = None

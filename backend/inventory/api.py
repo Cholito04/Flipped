@@ -10,6 +10,10 @@ from typing import List
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from ninja import File, UploadedFile
+from django.db.models.functions import Coalesce
+from django.db.models import Q
+import math
+import calendar
 from django.db.models import (
     Avg,
     Count,
@@ -56,8 +60,9 @@ def create_item(request, payload: schemas.ItemIn):
         price_bought=payload.price_bought,
         price_sold=payload.price_sold,
         status=payload.status,
-    )
+        listed_at=timezone.now() if payload.status == "listed" else None,
 
+    )
     return item
 
 
@@ -109,6 +114,7 @@ FK_MODELS = {
 def update_item(request, item_id: int, payload: schemas.ItemUpdate):
     item = get_object_or_404(models.Item, id=item_id, user=request.user)
     was_sold = item.status == "sold"
+    was_listed = item.status == "listed"
 
     for attr, value in payload.dict(exclude_unset=True).items():
         if attr in FK_MODELS:
@@ -116,6 +122,10 @@ def update_item(request, item_id: int, payload: schemas.ItemUpdate):
             setattr(item, field, get_object_or_404(model, id=value, user=request.user))
         else:
             setattr(item, attr, value)
+    if item.status == "listed" and not was_listed:
+        item.listed_at = timezone.now()
+    elif item.status == "not_listed":
+        item.listed_at = None
 
     # Validate and fix up derived fields once, after everything is applied
     if item.status == "sold":
@@ -128,6 +138,16 @@ def update_item(request, item_id: int, payload: schemas.ItemUpdate):
         item.sold_platform = None
 
     item.save()
+    return item
+
+
+@router.post("/items/{int:item_id}/relist", response=schemas.ItemOut)
+def relist_item(request, item_id: int):
+    item = get_object_or_404(models.Item, id=item_id, user_id=request.user.id)
+    if item.status != "listed":
+        raise HttpError(400, "Only listed items can be relisted")
+    item.listed_at = timezone.now()
+    item.save(update_fields=["listed_at"])
     return item
 
 
@@ -176,7 +196,8 @@ def bulk_create_items(request, payload: schemas.ItemBulkIn):
                 size=row.size,
                 category=row.category,
                 status=payload.status,
-                price_bought=price,
+                listed_at=timezone.now() if payload.status == "listed" else None,
+                price_bought=price
             )
             for row, price in zip(payload.items, prices)
         ]
@@ -215,11 +236,6 @@ def list_styles(request):
     return models.Style.objects.filter(user_id=request.user.id)
 
 
-@router.get("/stores", response=List[schemas.StoreOut])
-def list_stores(request):
-    return models.Store.objects.filter(user_id=request.user.id)
-
-
 @router.post("/stores",  response=schemas.StoreOut, summary="Create store",
              description="Creates a new store in a user's inventory")
 def create_stores(request, payload: schemas.StoreIn):
@@ -231,6 +247,179 @@ def create_stores(request, payload: schemas.StoreIn):
     return store
 
 
+@router.get("/stores", response=List[schemas.StoreOut])
+def list_stores(request):
+    return models.Store.objects.filter(user_id=request.user.id)
+
+
+def _months_back(day, n):
+    idx = day.year * 12 + day.month - 1 - n
+    return day.replace(year=idx // 12, month=idx % 12 + 1, day=1)
+
+
+# endpoints to let user set a goal profit for the month
+@router.put("/goal", response=schemas.GoalOut)
+def set_goal(request, payload: schemas.GoalIn):
+    if payload.monthly_profit <= 0:
+        raise HttpError(400, "Goal must be greater than 0")
+    models.ProfitGoal.objects.update_or_create(
+        user_id=request.user.id,
+        defaults={"monthly_profit": payload.monthly_profit},
+    )
+    return get_goal(request)
+
+
+@router.get("/goal", response=schemas.GoalOut)
+def get_goal(request):
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    days_left = calendar.monthrange(today.year, today.month)[1] - today.day + 1
+    weeks_left = max(math.ceil(days_left / 7), 1)
+
+    items = models.Item.objects.filter(user_id=request.user.id)
+    profit_expr = ExpressionWrapper(
+        F("price_sold") - F("price_bought"),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+    )
+    priced_sales = items.filter(
+        status="sold", price_bought__isnull=False, price_sold__isnull=False
+    )
+
+    profit_so_far = float(
+        priced_sales.filter(sold_at__date__gte=month_start)
+        .aggregate(t=Sum(profit_expr))["t"] or 0
+    )
+
+    # Rates come from the last 3 months so one slow week doesn't skew them
+    window_start = _months_back(today, 2)
+    agg = priced_sales.filter(sold_at__date__gte=window_start).aggregate(
+        avg=Avg(profit_expr), n=Count("id")
+    )
+    avg_profit = float(agg["avg"] or 0)
+    cohort = items.filter(created_at__date__gte=window_start)
+    cohort_total = cohort.count()
+    sell_through = (
+        cohort.filter(status="sold").count() / cohort_total if cohort_total else 0
+    )
+    unsold_stock = items.exclude(status="sold").count()
+
+    goal = models.ProfitGoal.objects.filter(user_id=request.user.id).first()
+    target = float(goal.monthly_profit) if goal else None
+    remaining = max(target - profit_so_far, 0) if target else 0
+
+    out = {
+        "target": target,
+        "status": "no_goal",
+        "profit_so_far": round(profit_so_far, 2),
+        "remaining": round(remaining, 2),
+        "progress_pct": round(min(profit_so_far / target * 100, 100), 1) if target else 0,
+        "days_left": days_left,
+        "unsold_stock": unsold_stock,
+        "basis_avg_profit": round(avg_profit, 2),
+        "basis_sell_through": round(sell_through * 100, 1),
+    }
+    if target is None:
+        return out
+    if remaining == 0:
+        out["status"] = "met"
+        return out
+    if agg["n"] < 5 or avg_profit <= 0 or sell_through <= 0:
+        out["status"] = "needs_data"
+        return out
+
+    items_to_sell = math.ceil(remaining / avg_profit)
+    pipeline_needed = items_to_sell / sell_through  # items that must be in play
+    items_to_add = max(math.ceil(pipeline_needed - unsold_stock), 0)
+    out.update(
+        status="active",
+        items_to_sell=items_to_sell,
+        items_to_add=items_to_add,
+        per_week=math.ceil(items_to_add / weeks_left),
+    )
+    return out
+
+
+def _period_start(period):
+    today = timezone.localdate()
+    if period == "week":
+        return today - timedelta(days=today.weekday())
+    if period == "3months":
+        return _months_back(today, 2)
+    if period == "year":
+        return today.replace(month=1, day=1)
+    if period == "all":
+        return None
+    return today.replace(day=1)
+
+
+PLATFORM_LABELS = {"depop": "Depop", "vinted": "Vinted", "ebay": "eBay"}
+
+
+@router.get("/insights", response=schemas.InsightsOut)
+def inventory_insights(request, period: str = "month", stale_days: int = 60):
+    start = _period_start(period)
+    items = models.Item.objects.filter(user_id=request.user.id)
+
+    sales = items.filter(status="sold", sold_at__isnull=False)
+    if start is not None:
+        sales = sales.filter(sold_at__date__gte=start)
+
+    sell_time = ExpressionWrapper(
+        F("sold_at") - F("created_at"), output_field=DurationField()
+    )
+    profit_expr = ExpressionWrapper(
+        F("price_sold") - F("price_bought"),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+    )
+    priced = Q(price_bought__isnull=False, price_sold__isnull=False)
+
+    def breakdown(field, label):
+        rows = (
+            sales.filter(**{f"{field}__isnull": False})
+            .values(field)
+            .annotate(
+                sold=Count("id"),
+                avg_time=Avg(sell_time),
+                total_profit=Sum(profit_expr, filter=priced),
+                avg_profit=Avg(profit_expr, filter=priced),
+            )
+        )
+        return [
+            {
+                "name": label(r[field]),
+                "sold": r["sold"],
+                "avg_days": (
+                    round(r["avg_time"].total_seconds() / 86400, 1)
+                    if r["avg_time"] is not None else None
+                ),
+                "total_profit": round(float(r["total_profit"] or 0), 2),
+                "avg_profit": (
+                    round(float(r["avg_profit"]), 2)
+                    if r["avg_profit"] is not None else None
+                ),
+            }
+            for r in rows
+        ]
+
+    # Listed for longer than stale_days, oldest first
+    cutoff = timezone.now() - timedelta(days=stale_days)
+    stale = list(
+        items.filter(status="listed")
+        .annotate(listed_since=Coalesce("listed_at", "created_at"))
+        .filter(listed_since__lte=cutoff)
+        .order_by("listed_since")
+    )
+
+    return {
+        "brand": breakdown("brand__brand", str),
+        "category": breakdown("category", lambda v: str(v).title()),
+        "platform": breakdown("sold_platform", lambda v: PLATFORM_LABELS.get(v, v)),
+        "stale": stale,
+        "stale_days": stale_days,
+    }
+
+
+# stats
 @router.get("/stats", response=schemas.StatsOut)
 def inventory_stats(request, period: str = "month"):
     today = timezone.localdate()

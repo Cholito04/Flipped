@@ -14,14 +14,15 @@ import {
   Cell,
 } from "recharts";
 import api from "./axios";
-
-export type StatsPeriod = "week" | "month" | "3months" | "year" | "all";
+import ChartCard from "./ChartCard";
+import { COLORS, tickStyle, tooltipStyle, money } from "./ChartTheme";
+import type { Period } from "./periods";
 
 interface Item {
   id: number;
   category: string;
   status: string;
-  price_bought: string;
+  price_bought: string | null;
   price_sold: string | null;
   created_at: string;
   sold_at: string | null;
@@ -36,29 +37,6 @@ interface ChartPoint {
   cumulative: number;
 }
 
-const COLORS = {
-  sold: "#4ade80",
-  listed: "#f5c563",
-  unlisted: "#f16c6c",
-  grid: "#3A3D40",
-  tick: "#9ca1a6",
-  card: "#1D1F21",
-};
-
-const tickStyle = { fill: COLORS.tick, fontSize: 12 };
-
-const tooltipStyle = {
-  contentStyle: {
-    background: COLORS.card,
-    border: `1px solid ${COLORS.grid}`,
-    borderRadius: 12,
-  },
-  labelStyle: { color: COLORS.tick },
-  itemStyle: { color: "#F2F3F3" },
-};
-
-const money = (value: unknown) => `$${Number(value ?? 0).toFixed(2)}`;
-
 function dayKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -67,7 +45,7 @@ function monthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function periodStart(period: StatsPeriod, now: Date): Date | null {
+function periodStart(period: Period, now: Date): Date | null {
   switch (period) {
     case "week": {
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -86,25 +64,7 @@ function periodStart(period: StatsPeriod, now: Date): Date | null {
   }
 }
 
-function ChartCard({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <h3 className="text-base font-semibold text-text-primary">{title}</h3>
-      {subtitle && <p className="mt-1 text-sm text-text-muted">{subtitle}</p>}
-      <div className="mt-5 h-72">{children}</div>
-    </div>
-  );
-}
-
-function StatsCharts({ period }: { period: StatsPeriod }) {
+function StatsCharts({ period }: { period: Period }) {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -225,10 +185,11 @@ function StatsCharts({ period }: { period: StatsPeriod }) {
         const soldBucket = bucketMap.get(soldKey);
 
         if (soldBucket) {
-          const cost = Number(item.price_bought || 0);
           const revenue = Number(item.price_sold);
           soldBucket.earned += revenue;
-          soldBucket.profit += revenue - cost;
+          if (item.price_bought != null) {
+            soldBucket.profit += revenue - Number(item.price_bought);
+          }
         }
       }
     }
@@ -252,7 +213,12 @@ function StatsCharts({ period }: { period: StatsPeriod }) {
     const groups: Record<string, { total: number; count: number }> = {};
 
     for (const item of items) {
-      if (item.status !== "sold" || item.price_sold == null || !item.sold_at) {
+      if (
+        item.status !== "sold" ||
+        item.price_sold == null ||
+        item.price_bought == null ||
+        !item.sold_at
+      ) {
         continue;
       }
 

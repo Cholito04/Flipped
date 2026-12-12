@@ -35,6 +35,12 @@ class Store(models.Model):
         unique_together = ["user", "store"]
 
 
+class ProfitGoal(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL,
+                                on_delete=models.CASCADE)
+    monthly_profit = models.DecimalField(max_digits=10, decimal_places=2)
+
+
 class Item(models.Model):
 
     STATUS_CHOICES = [
@@ -104,6 +110,7 @@ class Item(models.Model):
         default="not_listed",
         null=True
     )
+    listed_at = models.DateTimeField(null=True, blank=True)
 
     sold_platform = models.CharField(
         max_length=20,
