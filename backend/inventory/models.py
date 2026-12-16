@@ -116,3 +116,5 @@ class Item(models.Model):
         if self.price_bought and self.price_sold:
             return self.price_sold - self.price_bought
         return None
+
+    image = models.ImageField(upload_to="items/%Y/%m/")
